@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>2026 Yolculuğu — Fındığım</title>
+  <style>
+    :root {
+      --bg-night: #081124;
+      --panel-bg: rgba(12, 22, 44, 0.86);
+      --accent: #ffcf5c;
+      --accent-soft: #ff8fa3;
+      --text: #f8fafc;
+      --muted: #cbd5e1;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-night);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Segoe UI", Roboto, sans-serif;
+      touch-action: none;
+    }
+
+    #game-wrap {
+      position: relative;
+      width: 100%;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Üst Bilgi Çubuğu */
+    .hud {
+      position: fixed;
+      top: max(12px, env(safe-area-inset-top));
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .hud-card {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .hud-sub {
+      font-size: 11px;
+      color: var(--accent);
+      margin-top: 2px;
+    }
+
+    .btn-mini {
+      pointer-events: auto;
+      background: rgba(255, 207, 92, 0.18);
+      border: 1px solid rgba(255, 207, 92, 0.45);
+      color: var(--accent);
+      border-radius: 12px;
+      padding: 8px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Sandık Açma Butonu */
+    #open-chest-btn {
+      position: fixed;
+      bottom: calc(136px + env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%) scale(0.95);
+      z-index: 12;
+      background: linear-gradient(135deg, #ffd166, #f4a261);
+      color: #1b1408;
+      border: none;
+      border-radius: 999px;
+      padding: 12px 22px;
+      font-size: 14px;
+      font-weight: 800;
+      box-shadow: 0 10px 28px rgba(255, 209, 102, 0.45);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    #open-chest-btn.visible {
+      opacity: 1;
+      transform: translateX(-50%) scale(1);
+      pointer-events: auto;
+    }
+
+    /* Mobil Dokunmatik D-Pad */
+    .controls {
+      position: fixed;
+      bottom: calc(14px + env(safe-area-inset-bottom));
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .dpad {
+      pointer-events: auto;
+      display: grid;
+      grid-template-columns: 50px 50px 50px;
+      grid-template-rows: 50px 50px;
+      gap: 6px;
+    }
+
+    .dpad button {
+      background: var(--panel-bg);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #fff;
+      border-radius: 14px;
+      font-size: 18px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    }
+
+    .dpad button:active {
+      background: rgba(255, 207, 92, 0.32);
+      transform: scale(0.96);
+    }
+
+    .hint-pill {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px;
+      padding: 9px 12px;
+      font-size: 11.5px;
+      color: var(--muted);
+      max-width: 175px;
+      text-align: right;
+      line-height: 1.35;
+    }
+
+    /* Ay Fotoğraf Modalı */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 9, 20, 0.78);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 30;
+    }
+
+    .modal-backdrop.active {
+      display: flex;
+    }
+
+    .photo-card {
+      width: 100%;
+      max-width: 400px;
+      background: #101c36;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 22px;
+      padding: 16px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      text-align: center;
+    }
+
+    .month-badge {
+      display: inline-block;
+      background: rgba(255, 207, 92, 0.18);
+      color: var(--accent);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      margin-bottom: 10px;
+    }
+
+    .photo-frame {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      border-radius: 16px;
+      overflow: hidden;
+      background: #091224;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .photo-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .photo-placeholder {
+      padding: 16px;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .photo-caption {
+      margin: 12px 0 14px;
+      font-size: 14px;
+      line-height: 1.45;
+      color: var(--text);
+    }
+
+    .btn-primary {
+      width: 100%;
+      border: none;
+      border-radius: 14px;
+      padding: 12px 16px;
+      background: linear-gradient(135deg, #ff8fa3, #ffcf5c);
+      color: #111827;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    /* Final Kutlama Ekranı */
+    #finale-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      background: radial-gradient(circle at center, rgba(10, 20, 45, 0.35), rgba(4, 8, 18, 0.72));
+      pointer-events: none;
+    }
+
+    #finale-overlay.active {
+      display: flex;
+      pointer-events: auto;
+    }
+
+    .finale-title {
+      font-size: clamp(28px, 7vw, 46px);
+      font-weight: 900;
+      color: #fff;
+      text-shadow: 0 0 24px rgba(255, 207, 92, 0.9), 0 6px 24px rgba(0, 0, 0, 0.8);
+      margin: 0 0 10px;
+      line-height: 1.15;
+    }
+
+    .finale-sub {
+      font-size: 15px;
+      color: #fde68a;
+      margin: 0 0 20px;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+    }
+
+    .finale-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .finale-btn {
+      border: none;
+      border-radius: 999px;
+      padding: 11px 18px;
+      font-weight: 800;
+      font-size: 13px;
+      cursor: pointer;
+      background: rgba(255, 255, 255, 0.92);
+      color: #0f172a;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrap">
+    <canvas id="scene"></canvas>
+
+    <div class="hud">
+      <div class="hud-card">
+        <div id="progress-text">Açılan Sandık: 0 / 12</div>
+        <div class="hud-sub" id="target-text">Sıradaki Ay: Ocak</div>
+      </div>
+      <button class="btn-mini" id="album-btn">Albüm</button>
+    </div>
+
+    <button id="open-chest-btn">Sandığı Aç</button>
+
+    <div class="controls">
+      <div class="dpad">
+        <div></div>
+        <button data-dir="up" aria-label="Yukarı">▲</button>
+        <div></div>
+        <button data-dir="left" aria-label="Sol">◀</button>
+        <button data-dir="down" aria-label="Aşağı">▼</button>
+        <button data-dir="right" aria-label="Sağ">▶</button>
+      </div>
+      <div class="hint-pill">
+        Ekrana dokun veya tuşlarla yürü. Sıradaki sandığa gidip aç! 🐸❄️
+      </div>
+    </div>
+  </div>
+
+  <!-- Fotoğraf Kartı Modalı -->
+  <div class="modal-backdrop" id="photo-modal">
+    <div class="photo-card">
+      <div class="month-badge" id="modal-month">OCAK 2026</div>
+      <div class="photo-frame" id="modal-frame"></div>
+      <p class="photo-caption" id="modal-caption"></p>
+      <button class="btn-primary" id="close-modal-btn">Yolculuğa Devam Et</button>
+    </div>
+  </div>
+
+  <!-- Final Ekranı -->
+  <div id="finale-overlay">
+    <h1 class="finale-title">Nice yıllarımıza fındığım</h1>
+    <p class="finale-sub">2026'nın 12 ayı boyunca birlikte biriktirdiğimiz tüm anılara... 🐸✨🎄</p>
+    <div class="finale-actions">
+      <button class="finale-btn" id="finale-album-btn">Tüm Fotoğrafları Gör</button>
+      <button class="finale-btn" id="replay-btn">Baştan Oyna</button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // KENDİ FOTOĞRAFLARINI VE NOTLARINI BURAYA EKLEYEBİLİRSİN
+    // "photo" alanına kendi görsel URL'ni veya dosya yolunu (örn: "photos/01.jpg") yaz.
+    // Boş bırakırsan tatlı bir yer tutucu kart görünür.
+    // =========================================================================
+    const MONTHS_DATA = [
+      { month: "Ocak", note: "Yılın ilk karlı günlerinde el ele başladığımız o güzel sayfa.", photo: "" },
+      { month: "Şubat", note: "Soğuk havalarda içimizi ısıtan gülüşlerin ve sohbetlerin.", photo: "" },
+      { month: "Mart", note: "Baharın ilk kıpırtısıyla birlikte büyüyen anılarımız.", photo: "" },
+      { month: "Nisan", note: "Yağmur sonrası açan güneş gibi içimi aydınlattığın anlar.", photo: "" },
+      { month: "Mayıs", note: "Uzun yürüyüşler, kahkahalar ve yan yana olmanın huzuru.", photo: "" },
+      { month: "Haziran", note: "Yazın gelişiyle birlikte en sevdiğimiz karelerden biri.", photo: "" },
+      { month: "Temmuz", note: "Sıcak günlerde bile serinlik veren o tatlı enerjin.", photo: "" },
+      { month: "Ağustos", note: "Yaz akşamlarının hiç bitmesin dediğimiz anları.", photo: "" },
+      { month: "Eylül", note: "Yeni mevsimle birlikte el ele yürüdüğümüz yeni bir adım.", photo: "" },
+      { month: "Ekim", note: "Sonbahar renklerinin içinde en güzel detay sensin.", photo: "" },
+      { month: "Kasım", note: "Yıl sonuna yaklaşırken biriktirdiğimiz en sıcak hatıralar.", photo: "" },
+      { month: "Aralık", note: "Karlı bir gecede, ışıklar altında 2026'yı uğurlarken...", photo: "" }
+    ];
+
+    const canvas = document.getElementById("scene");
+    const ctx = canvas.getContext("2d");
+
+    const progressText = document.getElementById("progress-text");
+    const targetText = document.getElementById("target-text");
+    const openChestBtn = document.getElementById("open-chest-btn");
+    const photoModal = document.getElementById("photo-modal");
+    const modalMonth = document.getElementById("modal-month");
+    const modalFrame = document.getElementById("modal-frame");
+    const modalCaption = document.getElementById("modal-caption");
+    const closeModalBtn = document.getElementById("close-modal-btn");
+    const finaleOverlay = document.getElementById("finale-overlay");
+    const albumBtn = document.getElementById("album-btn");
+    const finaleAlbumBtn = document.getElementById("finale-album-btn");
+    const replayBtn = document.getElementById("replay-btn");
+
+    // Dünya boyutu (iPhone ve geniş ekranlarda kamera kaydırarak takip eder)
+    const WORLD_W = 1500;
+    const WORLD_H = 1050;
+
+    let width = 0, height = 0, dpr = 1;
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    // 12 ay sandığının köy içindeki kıvrımlı patika koordinatları
+    const chests = MONTHS_DATA.map((item, idx) => {
+      const t = idx / (MONTHS_DATA.length - 1);
+      const x = 180 + t * (WORLD_W - 360);
+      const y = 560 + Math.sin(t * Math.PI * 3.2) * 165;
+      return {
+        index: idx,
+        ...item,
+        x,
+        y,
+        opened: false
+      };
+    });
+
+    // Karakter 1 (Kız arkadaşın / lider) ve Karakter 2 (El ele tutuşan partner)
+    const player = {
+      x: chests[0].x - 55,
+      y: chests[0].y + 20,
+      speed: 220,
+      walkPhase: 0,
+      dirX: 1,
+      targetPos: null
+    };
+
+    const partner = {
+      x: player.x - 24,
+      y: player.y + 4,
+      walkPhase: 0
+    };
+
+    let currentChestIndex = 0;
+    let nearbyChest = null;
+    let gameFinished = false;
+    let albumCursor = 0;
+    let albumMode = false;
+
+    // Kar taneleri
+    const snowflakes = Array.from({ length: 130 }, () => ({
+      x: Math.random() * WORLD_W,
+      y: Math.random() * WORLD_H,
+      r: 1.5 + Math.random() * 2.8,
+      vy: 28 + Math.random() * 45,
+      vx: -12 + Math.random() * 24,
+      drift: Math.random() * Math.PI * 2
+    }));
+
+    // Yılbaşı süslü ağaçlar
+    const trees = [
+      { x: 160, y: 310, s: 1.15 }, { x: 320, y: 270, s: 0.95 }, { x: 520, y: 310, s: 1.2 },
+      { x: 740, y: 265, s: 1.05 }, { x: 960, y: 305, s: 1.25 }, { x: 1180, y: 275, s: 1.0 },
+      { x: 1360, y: 315, s: 1.15 }, { x: 250, y: 860, s: 1.1 }, { x: 640, y: 880, s: 1.2 },
+      { x: 1050, y: 855, s: 1.1 }, { x: 1320, y: 885, s: 1.05 }
+    ];
+
+    // Köy evleri (sıcak pencereli)
+    const houses = [
+      { x: 230, y: 410, w: 120, h: 85, roof: "#9b2226", winColor: "#ffd166" },
+      { x: 650, y: 400, w: 135, h: 90, roof: "#2b59c3", winColor: "#ffbe0b" },
+      { x: 1110, y: 405, w: 128, h: 88, roof: "#6a4c93", winColor: "#ffd166" }
+    ];
+
+    // Sevimli kurbağa detayları (kışlık atkılı/şapkalı kurbağalar!)
+    const frogs = [
+      { x: 145, y: 620, hop: 0, scarf: "#ff595e" },
+      { x: 420, y: 455, hop: 1.2, scarf: "#ffca3a" },
+      { x: 585, y: 745, hop: 2.4, scarf: "#8ac926" },
+      { x: 880, y: 445, hop: 3.1, scarf: "#1982c4" },
+      { x: 1030, y: 760, hop: 4.0, scarf: "#ff924c" },
+      { x: 1330, y: 520, hop: 5.2, scarf: "#ff595e" }
+    ];
+
+    // Havai fişekler (final için)
+    const fireworks = [];
+    const sparks = [];
+    let fireworkTimer = 0;
+
+    function spawnFirework() {
+      const cx = width * (0.15 + Math.random() * 0.7);
+      const cy = height * (0.14 + Math.random() * 0.35);
+      const colors = ["#ffcf5c", "#ff6b8b", "#4cc9f0", "#a8ff78", "#c77dff"];
+      const palette = colors[Math.floor(Math.random() * colors.length)];
+      for (let i = 0; i < 42; i++) {
+        const ang = (Math.PI * 2 * i) / 42 + (Math.random() - 0.5) * 0.15;
+        const spd = 65 + Math.random() * 165;
+        sparks.push({
+          x: cx,
+          y: cy,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          alpha: 1,
+          color: palette,
+          size: 2 + Math.random() * 2.5
+        });
+      }
+    }
+
+    // Girdi yönetimi (Klavye + Dokunmatik D-Pad + Canvas Dokunma)
+    const keys = { up: false, down: false, left: false, right: false };
+
+    window.addEventListener("keydown", (e) => {
+      if (["ArrowUp", "KeyW"].includes(e.code)) keys.up = true;
+      if (["ArrowDown", "KeyS"].includes(e.code)) keys.down = true;
+      if (["ArrowLeft", "KeyA"].includes(e.code)) keys.left = true;
+      if (["ArrowRight", "KeyD"].includes(e.code)) keys.right = true;
+      if (e.code === "Space" || e.code === "Enter") {
+        if (nearbyChest && !photoModal.classList.contains("active")) {
+          openChest(nearbyChest);
+        }
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      if (["ArrowUp", "KeyW"].includes(e.code)) keys.up = false;
+      if (["ArrowDown", "KeyS"].includes(e.code)) keys.down = false;
+      if (["ArrowLeft", "KeyA"].includes(e.code)) keys.left = false;
+      if (["ArrowRight", "KeyD"].includes(e.code)) keys.right = false;
+    });
+
+    document.querySelectorAll(".dpad button").forEach((btn) => {
+      const dir = btn.dataset.dir;
+      const onStart = (ev) => {
+        ev.preventDefault();
+        player.targetPos = null;
+        keys[dir] = true;
+      };
+      const onEnd = (ev) => {
+        ev.preventDefault();
+        keys[dir] = false;
+      };
+      btn.addEventListener("touchstart", onStart, { passive: false });
+      btn.addEventListener("touchend", onEnd, { passive: false });
+      btn.addEventListener("touchcancel", onEnd, { passive: false });
+      btn.addEventListener("mousedown", onStart);
+      window.addEventListener("mouseup", () => { keys[dir] = false; });
+    });
+
+    // Kamera ofsetini hesaplayan yardımcı
+    function getCamera() {
+      const camX = Math.max(0, Math.min(WORLD_W - width, player.x - width * 0.5));
+      const camY = Math.max(0, Math.min(WORLD_H - height, player.y - height * 0.52));
+      return { camX, camY };
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      if (photoModal.classList.contains("active") || gameFinished) return;
+      const rect = canvas.getBoundingClientRect();
+      const sx = e.clientX - rect.left;
+      const sy = e.clientY - rect.top;
+      const { camX, camY } = getCamera();
+      const wx = Math.max(90, Math.min(WORLD_W - 90, sx + camX));
+      const wy = Math.max(360, Math.min(WORLD_H - 90, sy + camY));
+      player.targetPos = { x: wx, y: wy };
+    });
+
+    function updateHUD() {
+      const openedCount = chests.filter((c) => c.opened).length;
+      progressText.textContent = `Açılan Sandık: ${openedCount} / 12`;
+      if (openedCount >= 12) {
+        targetText.textContent = "Tüm aylar açıldı! ✨";
+      } else {
+        targetText.textContent = `Sıradaki Ay: ${chests[currentChestIndex].month}`;
+      }
+    }
+
+    function renderPhotoModal(item, index) {
+      modalMonth.textContent = `${item.month.toUpperCase()} 2026 (${index + 1}/12)`;
+      modalCaption.textContent = item.note;
+      modalFrame.innerHTML = "";
+
+      if (item.photo && item.photo.trim() !== "") {
+        const img = document.createElement("img");
+        img.src = item.photo;
+        img.alt = `${item.month} 2026 fotoğrafı`;
+        modalFrame.appendChild(img);
+      } else {
+        const ph = document.createElement("div");
+        ph.className = "photo-placeholder";
+        ph.innerHTML = `📷 <strong>${item.month} 2026 Fotoğraf Alanı</strong><br><br>Kod içindeki <code>MONTHS_DATA[${index}].photo</code> kısmına kendi fotoğraf linkinizi veya dosya yolunuzu ekleyebilirsiniz.`;
+        modalFrame.appendChild(ph);
+      }
+
+      photoModal.classList.add("active");
+    }
+
+    function openChest(chest) {
+      if (chest.index !== currentChestIndex) return;
+      chest.opened = true;
+      currentChestIndex = Math.min(chests.length - 1, currentChestIndex + 1);
+      albumMode = false;
+      updateHUD();
+      renderPhotoModal(chest, chest.index);
+    }
+
+    openChestBtn.addEventListener("click", () => {
+      if (nearbyChest) openChest(nearbyChest);
+    });
+
+    closeModalBtn.addEventListener("click", () => {
+      photoModal.classList.remove("active");
+      const allOpened = chests.every((c) => c.opened);
+      if (allOpened && !albumMode && !gameFinished) {
+        gameFinished = true;
+        finaleOverlay.classList.add("active");
+        for (let i = 0; i < 4; i++) setTimeout(spawnFirework, i * 260);
+      }
+    });
+
+    function openAlbum() {
+      const openedList = chests.filter((c) => c.opened);
+      if (openedList.length === 0) {
+        renderPhotoModal({
+          month: "Henüz Sandık Açılmadı",
+          note: "İlk sandığa (Ocak) yürüyüp açtığında fotoğraflarınız burada birikecek!"
+        }, 0);
+        return;
+      }
+      albumMode = true;
+      const item = openedList[albumCursor % openedList.length];
+      albumCursor++;
+      renderPhotoModal(item, item.index);
+    }
+
+    albumBtn.addEventListener("click", openAlbum);
+    finaleAlbumBtn.addEventListener("click", openAlbum);
+
+    replayBtn.addEventListener("click", () => {
+      chests.forEach((c) => { c.opened = false; });
+      currentChestIndex = 0;
+      gameFinished = false;
+      player.x = chests[0].x - 55;
+      player.y = chests[0].y + 20;
+      player.targetPos = null;
+      partner.x = player.x - 24;
+      partner.y = player.y + 4;
+      finaleOverlay.classList.remove("active");
+      sparks.length = 0;
+      updateHUD();
+    });
+
+    // Çizim yardımcıları (Habbo / izometrik-piksel esintili karakter, sandık, ağaç, kurbağa)
+    function drawDecoratedTree(t, time) {
+      const { x, y, s } = t;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(s, s);
+
+      // Gölge
+      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      ctx.beginPath();
+      ctx.ellipse(0, 42, 34, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Gövde
+      ctx.fillStyle = "#4a2c18";
+      ctx.fillRect(-8, 18, 16, 26);
+
+      // Çam katmanları + kar
+      const layers = [
+        { yTop: -12, w: 46, h: 36, color: "#14532d" },
+        { yTop: -38, w: 36, h: 32, color: "#166534" },
+        { yTop: -62, w: 25, h: 28, color: "#15803d" }
+      ];
+      layers.forEach((l) => {
+        ctx.fillStyle = l.color;
+        ctx.beginPath();
+        ctx.moveTo(0, l.yTop - 16);
+        ctx.lineTo(-l.w, l.yTop + l.h);
+        ctx.lineTo(l.w, l.yTop + l.h);
+        ctx.closePath();
+        ctx.fill();
+
+        // Üst kar şapkası
+        ctx.fillStyle = "#e2e8f0";
+        ctx.beginPath();
+        ctx.moveTo(0, l.yTop - 16);
+        ctx.lineTo(-l.w * 0.65, l.yTop + 4);
+        ctx.lineTo(0, l.yTop - 2);
+        ctx.lineTo(l.w * 0.65, l.yTop + 4);
+        ctx.closePath();
+        ctx.fill();
+      });
+
+      // Yılbaşı süsleri (yanıp sönen ışıklar)
+      const bulbs = [
+        { bx: -18, by: 6, c: "#ff595e" },
+        { bx: 15, by: 10, c: "#ffca3a" },
+        { bx: -12, by: -20, c: "#4cc9f0" },
+        { bx: 12, by: -16, c: "#ff8fa3" },
+        { bx: 0, by: -42, c: "#ffd166" }
+      ];
+      bulbs.forEach((b, i) => {
+        const glow = 0.55 + 0.45 * Math.sin(time * 4 + i * 1.4);
+        ctx.fillStyle = b.c;
+        ctx.globalAlpha = glow;
+        ctx.beginPath();
+        ctx.arc(b.bx, b.by, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      });
+
+      // Tepe yıldızı
+      ctx.fillStyle = "#ffd166";
+      ctx.beginPath();
+      ctx.arc(0, -82, 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function drawHouse(h) {
+      ctx.save();
+      ctx.translate(h.x, h.y);
+
+      // Gölge
+      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      ctx.fillRect(-h.w / 2 + 6, -h.h + 12, h.w, h.h);
+
+      // Duvar
+      ctx.fillStyle = "#cbd5e1";
+      ctx.fillRect(-h.w / 2, -h.h, h.w, h.h);
+
+      // Çatı + kar
+      ctx.fillStyle = h.roof;
+      ctx.beginPath();
+      ctx.moveTo(-h.w / 2 - 12, -h.h);
+      ctx.lineTo(0, -h.h - 44);
+      ctx.lineTo(h.w / 2 + 12, -h.h);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#f1f5f9";
+      ctx.beginPath();
+      ctx.moveTo(-h.w / 2 - 10, -h.h - 2);
+      ctx.lineTo(0, -h.h - 44);
+      ctx.lineTo(h.w / 2 + 10, -h.h - 2);
+      ctx.lineTo(0, -h.h - 26);
+      ctx.closePath();
+      ctx.fill();
+
+      // Kapı ve sıcak ışık veren pencereler
+      ctx.fillStyle = "#5c3a21";
+      ctx.fillRect(-12, -34, 24, 34);
+
+      ctx.fillStyle = h.winColor;
+      ctx.fillRect(-h.w / 2 + 16, -h.h + 22, 22, 22);
+      ctx.fillRect(h.w / 2 - 38, -h.h + 22, 22, 22);
+
+      ctx.restore();
+    }
+
+    function drawFrog(f, time) {
+      const bounce = Math.abs(Math.sin(time * 2.5 + f.hop)) * 6;
+      ctx.save();
+      ctx.translate(f.x, f.y - bounce);
+
+      // Gölge
+      ctx.fillStyle = "rgba(0,0,0,0.3)";
+      ctx.beginPath();
+      ctx.ellipse(0, 6 + bounce, 14, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Kurbağa gövdesi
+      ctx.fillStyle = "#52b788";
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 14, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Gözler
+      ctx.fillStyle = "#74c69d";
+      ctx.beginPath();
+      ctx.arc(-6, -9, 5, 0, Math.PI * 2);
+      ctx.arc(6, -9, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#0b132b";
+      ctx.beginPath();
+      ctx.arc(-6, -9, 2.3, 0, Math.PI * 2);
+      ctx.arc(6, -9, 2.3, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Kışlık atkı
+      ctx.fillStyle = f.scarf;
+      ctx.fillRect(-11, 4, 22, 5);
+
+      ctx.restore();
+    }
+
+    function drawChest(c, isNext, time) {
+      ctx.save();
+      ctx.translate(c.x, c.y);
+
+      // Sıradaki sandık için yumuşak parlak halka
+      if (isNext && !c.opened) {
+        const pulse = 1 + 0.12 * Math.sin(time * 5);
+        ctx.strokeStyle = "rgba(255, 207, 92, 0.85)";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(0, 8, 28 * pulse, 12 * pulse, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Gölge
+      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      ctx.beginPath();
+      ctx.ellipse(0, 10, 20, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Sandık gövdesi
+      ctx.fillStyle = c.opened ? "#7c5832" : "#b5651d";
+      ctx.fillRect(-16, -10, 32, 18);
+
+      // Kapak
+      ctx.fillStyle = c.opened ? "#5c4024" : "#d47a2a";
+      ctx.fillRect(-17, c.opened ? -18 : -14, 34, 8);
+
+      // Altın kilit / detay
+      ctx.fillStyle = "#ffd166";
+      ctx.fillRect(-3, -12, 6, 12);
+
+      // Ay etiketi
+      ctx.fillStyle = c.opened ? "#a7f3d0" : (isNext ? "#ffd166" : "#e2e8f0");
+      ctx.font = "700 11px -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`${c.index + 1}. ${c.month}`, 0, -24);
+
+      ctx.restore();
+    }
+
+    // Habbo tarzı sevimli karakter çizimi (kafa + gövde + bacaklar)
+    function drawHabboCharacter(x, y, phase, opts) {
+      const bob = Math.abs(Math.sin(phase)) * 3.5;
+      const legSwing = Math.sin(phase) * 5;
+
+      ctx.save();
+      ctx.translate(x, y - bob);
+
+      // Gölge
+      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      ctx.beginPath();
+      ctx.ellipse(0, 14 + bob, 14, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Bacaklar
+      ctx.strokeStyle = opts.pants;
+      ctx.lineWidth = 5;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-4, 4);
+      ctx.lineTo(-4 - legSwing * 0.5, 13);
+      ctx.moveTo(4, 4);
+      ctx.lineTo(4 + legSwing * 0.5, 13);
+      ctx.stroke();
+
+      // Gövde (mont / kazak)
+      ctx.fillStyle = opts.shirt;
+      ctx.beginPath();
+      ctx.roundRect(-10, -8, 20, 14, 5);
+      ctx.fill();
+
+      // Kafa
+      ctx.fillStyle = opts.skin;
+      ctx.beginPath();
+      ctx.roundRect(-11, -28, 22, 21, 8);
+      ctx.fill();
+
+      // Saç / şapka
+      ctx.fillStyle = opts.hair;
+      ctx.beginPath();
+      ctx.roundRect(-12, -31, 24, 10, 6);
+      ctx.fill();
+
+      // Gözler
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(-5, -18, 3, 4);
+      ctx.fillRect(3, -18, 3, 4);
+
+      // Yanak allığı
+      ctx.fillStyle = "rgba(255, 120, 150, 0.55)";
+      ctx.fillRect(-8, -14, 4, 2.5);
+      ctx.fillRect(5, -14, 4, 2.5);
+
+      ctx.restore();
+    }
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      const time = now / 1000;
+      lastTime = now;
+
+      // 1. Oyuncu hareketi
+      let mx = 0, my = 0;
+      if (keys.left) mx -= 1;
+      if (keys.right) mx += 1;
+      if (keys.up) my -= 1;
+      if (keys.down) my += 1;
+
+      if (mx === 0 && my === 0 && player.targetPos && !photoModal.classList.contains("active")) {
+        const dx = player.targetPos.x - player.x;
+        const dy = player.targetPos.y - player.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 6) {
+          mx = dx / dist;
+          my = dy / dist;
+        } else {
+          player.targetPos = null;
+        }
+      }
+
+      if (mx !== 0 || my !== 0) {
+        const len = Math.hypot(mx, my);
+        mx /= len;
+        my /= len;
+        player.x = Math.max(90, Math.min(WORLD_W - 90, player.x + mx * player.speed * dt));
+        player.y = Math.max(360, Math.min(WORLD_H - 90, player.y + my * player.speed * dt));
+        player.walkPhase += dt * 11;
+      } else {
+        player.walkPhase = 0;
+      }
+
+      // 2. El ele tutuşan ikinci karakter takip mantığı
+      const handOffsetX = -22;
+      const handOffsetY = 3;
+      const desiredX = player.x + handOffsetX;
+      const desiredY = player.y + handOffsetY;
+      const pDist = Math.hypot(desiredX - partner.x, desiredY - partner.y);
+      if (pDist > 2) {
+        partner.x += (desiredX - partner.x) * Math.min(1, dt * 9);
+        partner.y += (desiredY - partner.y) * Math.min(1, dt * 9);
+        partner.walkPhase += dt * 11;
+      } else {
+        partner.walkPhase = 0;
+      }
+
+      // 3. Yakındaki sandığı kontrol et
+      nearbyChest = null;
+      for (const c of chests) {
+        if (!c.opened && c.index === currentChestIndex) {
+          const d = Math.hypot(player.x - c.x, player.y - c.y);
+          if (d < 56) {
+            nearbyChest = c;
+            break;
+          }
+        }
+      }
+
+      if (nearbyChest && !photoModal.classList.contains("active") && !gameFinished) {
+        openChestBtn.textContent = `${nearbyChest.month} Sandığını Aç`;
+        openChestBtn.classList.add("visible");
+      } else {
+        openChestBtn.classList.remove("visible");
+      }
+
+      // 4. Kar taneleri güncelle
+      for (const s of snowflakes) {
+        s.x += (s.vx + Math.sin(time + s.drift) * 10) * dt;
+        s.y += s.vy * dt;
+        if (s.y > WORLD_H) { s.y = -10; s.x = Math.random() * WORLD_W; }
+        if (s.x < 0) s.x += WORLD_W;
+        if (s.x > WORLD_W) s.x -= WORLD_W;
+      }
+
+      // 5. Dünya çizimi
+      const { camX, camY } = getCamera();
+      ctx.clearRect(0, 0, width, height);
+
+      ctx.save();
+      ctx.translate(-camX, -camY);
+
+      // Gece gökyüzü ve karlı zemin
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, 420);
+      skyGrad.addColorStop(0, "#050b18");
+      skyGrad.addColorStop(1, "#102247");
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, WORLD_W, 420);
+
+      // Ay ve yıldızlar
+      ctx.fillStyle = "#fef9c3";
+      ctx.beginPath();
+      ctx.arc(WORLD_W - 220, 110, 34, 0, Math.PI * 2);
+      ctx.fill();
+
+      for (let i = 0; i < 65; i++) {
+        const sx = (i * 197) % WORLD_W;
+        const sy = 25 + ((i * 89) % 240);
+        const tw = 0.4 + 0.6 * Math.abs(Math.sin(time * 2 + i));
+        ctx.fillStyle = `rgba(255,255,255,${tw.toFixed(2)})`;
+        ctx.fillRect(sx, sy, 2, 2);
+      }
+
+      // Karlı köy zemini
+      const snowGrad = ctx.createLinearGradient(0, 320, 0, WORLD_H);
+      snowGrad.addColorStop(0, "#cbd5e1");
+      snowGrad.addColorStop(1, "#e2e8f0");
+      ctx.fillStyle = snowGrad;
+      ctx.fillRect(0, 320, WORLD_W, WORLD_H - 320);
+
+      // Sandıklar arasındaki patika çizgisi
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.55)";
+      ctx.lineWidth = 28;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      chests.forEach((c, idx) => {
+        if (idx === 0) ctx.moveTo(c.x, c.y);
+        else ctx.lineTo(c.x, c.y);
+      });
+      ctx.stroke();
+
+      // Evler ve ağaçlar
+      houses.forEach(drawHouse);
+      trees.forEach((t) => drawDecoratedTree(t, time));
+      frogs.forEach((f) => drawFrog(f, time));
+
+      // Sandıklar
+      chests.forEach((c) => drawChest(c, c.index === currentChestIndex && !c.opened, time));
+
+      // El ele tutuşma çizgisi
+      ctx.strokeStyle = "#ffe5ec";
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(partner.x + 6, partner.y - 2);
+      ctx.lineTo(player.x - 6, player.y - 2);
+      ctx.stroke();
+
+      // Karakterler (derinlik sırasına göre)
+      const chars = [
+        { y: player.y, draw: () => drawHabboCharacter(player.x, player.y, player.walkPhase, {
+          skin: "#fde2e4", hair: "#5c2c16", shirt: "#ff6b8b", pants: "#1e293b"
+        })},
+        { y: partner.y, draw: () => drawHabboCharacter(partner.x, partner.y, partner.walkPhase, {
+          skin: "#f8d5c2", hair: "#2b2d42", shirt: "#4cc9f0", pants: "#1d3557"
+        })}
+      ].sort((a, b) => a.y - b.y);
+      chars.forEach((ch) => ch.draw());
+
+      // Yağan kar
+      ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+      for (const s of snowflakes) {
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+
+      // 6. Finalde havai fişekler (ekran uzayında)
+      if (gameFinished) {
+        fireworkTimer += dt;
+        if (fireworkTimer > 0.55) {
+          fireworkTimer = 0;
+          spawnFirework();
+        }
+      }
+
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const sp = sparks[i];
+        sp.x += sp.vx * dt;
+        sp.y += sp.vy * dt;
+        sp.vy += 90 * dt;
+        sp.alpha -= dt * 0.65;
+        if (sp.alpha <= 0) {
+          sparks.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, sp.alpha);
+        ctx.fillStyle = sp.color;
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, sp.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      requestAnimationFrame(loop);
+    }
+
+    updateHUD();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
